@@ -1,9 +1,9 @@
 
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
-import { User } from '@/api/entities';
+import { useUser } from '@/components/auth/UserContext';
 import { checkPermission, hasPermissionInAnyProject } from '@/components/auth/permissions';
 import { 
   LayoutDashboard, 
@@ -92,61 +92,39 @@ const Sidebar = ({ activeProjectId, currentPageName, handleLinkClick, user }) =>
 
 export default function Layout({ children, currentPageName }) {
   const location = useLocation();
+  const { currentUser, isLoading, logout } = useUser();
   const [activeProjectId, setActiveProjectId] = useState(null);
-  const [currentUser, setCurrentUser] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
+    const urlParams = new URLSearchParams(location.search);
     const projectId = urlParams.get('id') || urlParams.get('projectId');
-    
+
     if (projectId) {
       setActiveProjectId(projectId);
       localStorage.setItem('activeProjectId', projectId);
     } else if (localStorage.getItem('activeProjectId')) {
       setActiveProjectId(localStorage.getItem('activeProjectId'));
     }
-    
-    const fetchUser = async () => {
-      setIsLoading(true);
-      try {
-        const user = await User.me();
-        setCurrentUser(user);
-        
-        // אם המשתמש לא מאושר ואינו admin, הפנה לעמוד ברוכים הבאים
-        if (!user.is_approved && user.role_type !== 'מנהל_מערכת') {
-            if (!location.pathname.includes('WelcomeNewUser')) {
-                window.location.href = createPageUrl('WelcomeNewUser');
-                return;
-            }
-        }
-        
-      } catch (error) {
-        console.error("Failed to load user data:", error);
-        setCurrentUser(null);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    
-    fetchUser();
-  }, [location.pathname, location.search]);
-  
-  const handleLogout = async () => {
-    try {
-      await User.logout();
-      window.location.reload();
-    } catch (error) {
-      console.error("Logout error:", error);
-    }
-  };
+  }, [location.search]);
 
-  const handleLinkClick = () => {
+  useEffect(() => {
+    if (!isLoading && currentUser && !currentUser.is_approved && currentUser.role_type !== 'מנהל_מערכת') {
+      if (!location.pathname.includes('WelcomeNewUser')) {
+        window.location.href = createPageUrl('WelcomeNewUser');
+      }
+    }
+  }, [currentUser, isLoading, location.pathname]);
+
+  const handleLogout = useCallback(async () => {
+    await logout();
+  }, [logout]);
+
+  const handleLinkClick = useCallback(() => {
     if (isMobileMenuOpen) {
       setIsMobileMenuOpen(false);
     }
-  };
+  }, [isMobileMenuOpen]);
 
   if (isLoading) {
     return (

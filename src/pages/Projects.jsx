@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { ConstructionSite } from '@/api/entities';
@@ -104,12 +104,15 @@ function ProjectsPage() {
         navigate(createPageUrl(`Dashboard?projectId=${project.id}`));
     };
 
-    const filteredProjects = projects.filter(project => {
-        const nameMatch = project.name?.toLowerCase().includes(searchTerm.toLowerCase());
-        const addressMatch = project.address?.toLowerCase().includes(searchTerm.toLowerCase());
-        const statusMatch = statusFilter === 'הכל' || project.status === statusFilter;
-        return (nameMatch || addressMatch) && statusMatch;
-    });
+    const filteredProjects = useMemo(() => {
+        const term = searchTerm.toLowerCase();
+        return projects.filter(project => {
+            const nameMatch = project.name?.toLowerCase().includes(term);
+            const addressMatch = project.address?.toLowerCase().includes(term);
+            const statusMatch = statusFilter === 'הכל' || project.status === statusFilter;
+            return (nameMatch || addressMatch) && statusMatch;
+        });
+    }, [projects, searchTerm, statusFilter]);
 
     if (isLoading) {
         return (
