@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { BudgetItem } from '@/api/entities';
@@ -404,36 +404,38 @@ function BudgetPageComponent() {
     }
   }, [newBudgetItem.category_code, newBudgetItem.sub_category_code, newBudgetItem.project_id, budgetData]);
 
-  const filteredItems = budgetData.filter(item => {
-    const matchesSearch = item.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (item.category_name || item.category)?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.project_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.item_code?.toLowerCase().includes(searchQuery.toLowerCase());
-    
+  const filteredItems = useMemo(() => budgetData.filter(item => {
+    const searchLower = searchQuery.toLowerCase();
+    const matchesSearch = item.description?.toLowerCase().includes(searchLower) ||
+        (item.category_name || item.category)?.toLowerCase().includes(searchLower) ||
+        item.project_name?.toLowerCase().includes(searchLower) ||
+        item.item_code?.toLowerCase().includes(searchLower);
+
     const matchesStage = !selectedStage || item.stage === selectedStage;
     const matchesCategory = !selectedCategory || (item.category_name === selectedCategory);
-    
+
     return matchesSearch && matchesStage && matchesCategory;
-  });
+  }), [budgetData, searchQuery, selectedStage, selectedCategory]);
 
-  const totalPlannedBudget = filteredItems.reduce((acc, item) => acc + (Number(item.planned_amount) || 0), 0);
-  const totalActualSpent = filteredItems.reduce((acc, item) => acc + (Number(item.agreements_amount) || 0), 0); // Using agreements_amount as actual spent
-  const remainingBudget = totalPlannedBudget - totalActualSpent;
-  const budgetPercentage = totalPlannedBudget > 0 ? (totalActualSpent / totalPlannedBudget) * 100 : (totalActualSpent > 0 ? 100 : 0) ;
+  const { totalPlannedBudget, totalActualSpent, remainingBudget, budgetPercentage } = useMemo(() => {
+    const planned = filteredItems.reduce((acc, item) => acc + (Number(item.planned_amount) || 0), 0);
+    const actual = filteredItems.reduce((acc, item) => acc + (Number(item.agreements_amount) || 0), 0);
+    const remaining = planned - actual;
+    const percentage = planned > 0 ? (actual / planned) * 100 : (actual > 0 ? 100 : 0);
+    return { totalPlannedBudget: planned, totalActualSpent: actual, remainingBudget: remaining, budgetPercentage: percentage };
+  }, [filteredItems]);
 
-
-  const getCategoryData = () => {
+  const categoryData = useMemo(() => {
     const result = {};
-    mainCategoriesList.forEach(category => { // Use the definitive list of main categories
+    mainCategoriesList.forEach(category => {
       const itemsInCategory = filteredItems.filter(item => (item.category_name === category.name || item.category === category.name));
       result[category.name] = {
         planned: itemsInCategory.reduce((acc, item) => acc + (Number(item.planned_amount) || 0), 0),
-        actual: itemsInCategory.reduce((acc, item) => acc + (Number(item.agreements_amount) || 0), 0) // Use agreements_amount
+        actual: itemsInCategory.reduce((acc, item) => acc + (Number(item.agreements_amount) || 0), 0)
       };
     });
     return result;
-  };
-  const categoryData = getCategoryData();
+  }, [filteredItems]);
 
   const handleEditItem = (item) => {
     setCurrentItem({...item}); // Spread to create a new object for editing

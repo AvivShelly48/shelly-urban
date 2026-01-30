@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { Contractor } from '@/api/entities';
@@ -120,11 +120,14 @@ export default function ContractorsPage() {
   };
 
   // פילטור קבלנים לפי טקסט חיפוש
-  const filteredContractors = contractors.filter(contractor => 
-    contractor.company_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    contractor.contact_person?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    contractor.specialization?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredContractors = useMemo(() => {
+    const term = searchTerm.toLowerCase();
+    return contractors.filter(contractor =>
+      contractor.company_name?.toLowerCase().includes(term) ||
+      contractor.contact_person?.toLowerCase().includes(term) ||
+      contractor.specialization?.toLowerCase().includes(term)
+    );
+  }, [contractors, searchTerm]);
 
   // טעינה
   if (isLoading) {

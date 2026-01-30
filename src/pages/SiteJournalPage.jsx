@@ -267,10 +267,8 @@ function SiteJournalPage() {
 
       let allProjectContractors = [];
       if (contractorIdsInProject.length > 0) {
-        const relevantContractors = await Promise.all(
-          contractorIdsInProject.map(id => Contractor.get(id).catch(() => null))
-        );
-        allProjectContractors = relevantContractors.filter(Boolean);
+        const allContractors = await Contractor.list();
+        allProjectContractors = allContractors.filter(c => contractorIdsInProject.includes(c.id));
       }
       setContractorsForProject(allProjectContractors);
       setAvailableContractorsForNotification(allProjectContractors);
